@@ -412,6 +412,7 @@ def install_tree(src, j):
                 b = os.path.join(backup, rel.replace("/", os.sep))
                 os.makedirs(os.path.dirname(b), exist_ok=True); shutil.copy2(dst, b)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
+            C.writable(dst)
             shutil.copy2(full, dst); n += 1
             if rel in set_rel: new_set.append(set_rel[rel])
             j.put("  " + rel)

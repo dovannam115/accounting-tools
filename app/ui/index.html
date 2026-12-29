@@ -333,8 +333,8 @@ const VI = {
     "Từ file xuất PIAS của kỳ dựng báo cáo công nợ 1311, rồi file hóa đơn sạch, thư gửi khách hàng và bản đối chiếu gửi các phòng kinh doanh.",
   "1 · PIAS exports": "1 · File xuất từ PIAS", "2 · Outputs": "2 · Cần xuất gì",
   "Drop the files of the period here or click to choose": "Thả các file của kỳ vào đây hoặc bấm để chọn",
-  "The 5 BCPBHTT files (only the 0051 one for a 0051 only run). Add List hóa đơn and BK_HDVAT (exported from 01/01 to the closing date) for the invoice outputs. Report already built? Add that BC công nợ file instead of the BCPBHTT files.":
-    "5 file BCPBHTT (chạy Chỉ 0051 thì chỉ cần file 0051). Cần file hóa đơn thì thêm List hóa đơn và BK_HDVAT (xuất từ 01/01 đến ngày chốt). Đã dựng báo cáo rồi thì thêm file BC công nợ đó thay cho các file BCPBHTT.",
+  "The 5 PIAS export files (only the 0051 one for a 0051 only run), named BCPBHTT_... as exported or by account: 0051, 131112, 131113, 131114, 131115. Add List hóa đơn and BK_HDVAT (exported from 01/01 to the closing date) for the invoice outputs. Report already built? Add that BC công nợ file instead of the BCPBHTT files.":
+    "5 file xuất từ PIAS (chạy Chỉ 0051 thì chỉ cần file 0051), để tên gốc BCPBHTT_... hoặc đặt theo tài khoản: 0051, 131112, 131113, 131114, 131115. Cần file hóa đơn thì thêm List hóa đơn và BK_HDVAT (xuất từ 01/01 đến ngày chốt). Đã dựng báo cáo rồi thì thêm file BC công nợ đó thay cho các file BCPBHTT.",
   "BCPBHTT export": "File BCPBHTT", "BK_HDVAT (invoice amounts)": "BK_HDVAT (tiền hóa đơn)", "List hóa đơn": "List hóa đơn",
   "BC công nợ already built": "BC công nợ đã dựng", "Not recognised, ignored": "Không nhận ra, bỏ qua",
   "Account": "Tài khoản", "Accounts": "Tài khoản",
@@ -411,6 +411,7 @@ const VI_RE = [
   [/^Bad date: (.*)$/, "Ngày không hợp lệ: $1"],
   [/^Last changed (.+)$/, "Sửa lần cuối $1"],
   [/^Missing the BCPBHTT file of account\(s\): (.+)\.$/, "Thiếu file BCPBHTT của tài khoản: $1."],
+  [/^More than one file for account\(s\): (.+)\. Keep only the latest one\.$/, "Tài khoản có hơn một file: $1. Chỉ giữ lại file mới nhất."],
   [/^Ignored for this run: account\(s\) (.+)\.$/, "Lần chạy này bỏ qua tài khoản $1."],
   [/^Reading the ledger, (.+) rows$/, "Đang đọc sổ, $1 dòng"],
   [/^(.+) key\(s\) without an invoice number, (.+) of premium: sheet Hóa đơn chưa gán\.$/, "$1 khoá chưa gán được hóa đơn, phí $2: xem sheet Hóa đơn chưa gán."],
@@ -851,6 +852,12 @@ function debtProblems(s, i){
     const accs = new Set(i.files.filter(f => f.kind === "raw").map(f => f.account));
     const miss = (i.scopes[s.scope] || []).filter(a => !accs.has(a));
     if(miss.length) out.push("Missing the BCPBHTT file of account(s): " + miss.join(", ") + ".");
+    // a file named by account carries no export time, so with two files of one account the newer one is unknown
+    const dup = (i.scopes[s.scope] || []).filter(a => {
+      const fs = i.files.filter(f => f.kind === "raw" && f.account === a);
+      return fs.length > 1 && fs.some(f => !/BCPBHTT[_\- ]*\d{8}[ _\-]*\d{6}/i.test(f.name));
+    });
+    if(dup.length) out.push("More than one file for account(s): " + dup.join(", ") + ". Keep only the latest one.");
   }
   if(!c("raw") && !c("report")) out.push("Upload the BCPBHTT files, or a BC công nợ file that is already built.");
   if(s.clean && !(c("bk") && c("list"))) out.push("Clean invoices needs both BK_HDVAT and List hóa đơn.");
@@ -868,7 +875,7 @@ VIEWS.debt = () => {
   let h = '<div class="cols"><div class="stack"><div class="card"><div class="muted">Turns the PIAS exports of a period into the 1311 debt report, then the clean invoice file, the letters to customers and the reconciliation for the business units.</div>' +
     '<div class="no" style="margin-top:14px">1 · PIAS exports</div>' +
     field("debt", "files", ".xlsx", true, "Drop the files of the period here or click to choose") +
-    '<div class="hint">The 5 BCPBHTT files (only the 0051 one for a 0051 only run). Add List hóa đơn and BK_HDVAT (exported from 01/01 to the closing date) for the invoice outputs. Report already built? Add that BC công nợ file instead of the BCPBHTT files.</div>' + reading(s);
+    '<div class="hint">The 5 PIAS export files (only the 0051 one for a 0051 only run), named BCPBHTT_... as exported or by account: 0051, 131112, 131113, 131114, 131115. Add List hóa đơn and BK_HDVAT (exported from 01/01 to the closing date) for the invoice outputs. Report already built? Add that BC công nợ file instead of the BCPBHTT files.</div>' + reading(s);
   let probs = null, raw = false;
   if(i && i.error) h += '<div class="note bad">' + esc(i.error) + '</div>';
   if(i && i.files){

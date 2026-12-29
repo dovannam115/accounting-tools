@@ -215,7 +215,8 @@ def _plain(s):
 
 def debt_kind(name):
     k = _plain(os.path.basename(name))
-    if k.startswith("bcpbhtt"):
+    # ke toan hay doi ten file xuat theo tai khoan: 0051.xlsx, 131112.xlsx
+    if k.startswith("bcpbhtt") or re.match(r"(0051|131\d{0,3})(?!\d)", k):
         return "raw"
     if k.startswith("bk_hdvat"):
         return "bk"
@@ -223,6 +224,17 @@ def debt_kind(name):
         return "list"
     if k.startswith("bc cong no"):
         return "report"
+    return None
+
+
+def debt_save_name(name):
+    """Ten luu vao Input. Engine va verify_report chi tim BCPBHTT_*.xlsx nen file dat ten
+    theo tai khoan duoc them tien to; ma tai khoan van doc o dong 6 trong file."""
+    k = debt_kind(name)
+    if k == "list":
+        return LIST_NAME
+    if k == "raw" and not _plain(os.path.basename(name)).startswith("bcpbhtt_"):
+        return "BCPBHTT_" + nfc(os.path.basename(name))
     return None
 
 
@@ -288,7 +300,7 @@ def debt_run(files, verify=True, clean=False, kh=False, pkd=False, log=print, pr
         run = new_run("debt")
         inp, out = os.path.join(run, B.DIR_IN), os.path.join(run, B.DIR_OUT)
         os.makedirs(out)
-        paths = save_files(files, inp, rename=lambda n: LIST_NAME if debt_kind(n) == "list" else None)
+        paths = save_files(files, inp, rename=debt_save_name)
         by = {k: [p for p in paths if debt_kind(p) == k] for k in DEBT_KINDS}
         bk = by["bk"][0] if by["bk"] else None
         lst = by["list"][0] if by["list"] else None

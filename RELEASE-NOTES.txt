@@ -1,3 +1,8 @@
+v1.2 (29/12/2026)
+- Debt report 1311: the PIAS export files can now be named by account (0051, 131112, 131113, 131114, 131115). The original BCPBHTT names still work. The account is still read from inside each file.
+- If two files of the same account are added and their names do not show the export time, the tool asks to keep only the latest one.
+- Updates now also work on office LAN PCs where the download failed with a certificate error, and on folders marked read-only.
+
 v1.1.11 (19/11/2026)
 - New Settings button at the bottom of the left bar. It opens a dialog over the page with General (language), Appearance (theme, font, text size), Data (output folder) and Updates.
 - Update is no longer an item in the tool list; the update banner opens Settings > Updates.

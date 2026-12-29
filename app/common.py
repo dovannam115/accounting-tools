@@ -9,6 +9,8 @@ OUTPUT  = os.path.join(ROOT, "output")        # one folder per run: output\<Tool
 BACKUPS = os.path.join(ROOT, "backups")       # old settings files, each time one is replaced
 
 if APP not in sys.path: sys.path.insert(0, APP)
+VENDOR  = os.path.join(APP, "vendor")         # truststore (MIT)
+if VENDOR not in sys.path: sys.path.append(VENDOR)
 
 # folder name of each tool under output\
 TOOLS = {"debt": "Debt_Report", "pias": "PIAS_Fix", "offset": "Offset_5111", "update": "_update"}
@@ -36,8 +38,60 @@ def update_cfg():
     return out
 
 
+# The office LAN opens HTTPS and signs it again with the company certificate. Windows trusts it, Python's own
+# list does not (CERTIFICATE_VERIFY_FAILED), so truststore lets Windows verify, and curl.exe is the fallback.
+_CTX = []
+
+
+def _ctx():
+    import ssl
+    if not _CTX:
+        try:
+            import truststore
+            _CTX.append(truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT))
+        except Exception:
+            _CTX.append(ssl.create_default_context())
+    return _CTX[0]
+
+
+def _curl(url, headers, timeout):
+    import subprocess, urllib.request
+    exe = os.path.join(os.environ.get("SystemRoot") or r"C:\Windows", "System32", "curl.exe")
+    if not os.path.exists(exe): raise OSError("no curl.exe on this PC")
+    cmd = [exe, "-sS", "-f", "-L", "--ssl-no-revoke", "--max-time", str(int(timeout))]
+    proxy = urllib.request.getproxies().get("https")
+    if proxy: cmd += ["--proxy", proxy]
+    for k, v in headers.items(): cmd += ["-H", "%s: %s" % (k, v)]
+    p = subprocess.run(cmd + [url], stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout + 15,
+                       creationflags=0x08000000 if os.name == "nt" else 0)
+    if p.returncode:
+        raise OSError("curl.exe exit %d: %s" % (p.returncode, p.stderr.decode("utf-8", "replace").strip()[:200]))
+    return p.stdout
+
+
 def http_get(url, token="", timeout=25):
-    import urllib.request
-    req = urllib.request.Request(url, headers={"User-Agent": "AccountingTools", "Cache-Control": "no-cache"})
-    if token: req.add_header("Authorization", "Bearer " + token)
-    with urllib.request.urlopen(req, timeout=timeout) as r: return r.read()
+    """Every download of the tool goes through here. HTTP errors (404...) raise HTTPError as usual."""
+    import ssl, urllib.request, urllib.error
+    h = {"User-Agent": "AccountingTools", "Cache-Control": "no-cache"}
+    if token: h["Authorization"] = "Bearer " + token
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout, context=_ctx()) as r:
+            return r.read()
+    except urllib.error.HTTPError:
+        raise
+    except urllib.error.URLError as ex:
+        if not isinstance(ex.reason, ssl.SSLError): raise
+        first = ex.reason
+    try:
+        return _curl(url, h, timeout)
+    except Exception as ex:
+        raise urllib.error.URLError("%s; %s" % (first, ex))
+
+
+def writable(path):
+    """Clear the Read-only mark of one file: with it no update could write the file."""
+    import stat
+    try:
+        if os.path.isfile(path) and not os.access(path, os.W_OK): os.chmod(path, stat.S_IREAD | stat.S_IWRITE)
+    except OSError:
+        pass

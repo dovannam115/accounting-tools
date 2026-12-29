@@ -41,7 +41,7 @@ def main():
     must = ["app/pyembed/python.exe", "app/pyembed/pythonw.exe", "app/pyembed/python312._pth",
             "app/pyembed/Lib/site-packages/openpyxl/__init__.py", "app/pyembed/Lib/site-packages/win32com/__init__.py",
             "app/pyembed/Lib/site-packages/pywin32_system32/pythoncom312.dll",
-            "app/server.py", "app/worker.py", "app/common.py", "app/runners.py", "app/ui/index.html", "app/ui/app.ico",
+            "app/vendor/truststore/__init__.py", "app/server.py", "app/worker.py", "app/common.py", "app/runners.py", "app/ui/index.html", "app/ui/app.ico",
             "app/engines/debt/Source/build_debt_report.py", "app/engines/debt/Source/verify_report.py",
             "app/engines/debt/Config/config.xlsx", "app/engines/debt/Templates/gửi thư KH.xlsx",
             "app/engines/debt/Templates/BẢN ĐỐI CHIẾU CÔNG NỢ GỬI P.KD T06.2025.xlsx",
